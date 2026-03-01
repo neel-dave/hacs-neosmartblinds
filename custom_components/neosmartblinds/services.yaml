@@ -1,0 +1,35 @@
+activate_scene:
+  name: Activate Scene
+  description: >
+    Activate a NeoSmartBlinds scene. Works in both local and cloud modes.
+    In local mode, provide the scene ID from the app.
+    In cloud mode, scenes are auto-discovered and have button entities.
+  fields:
+    scene_id:
+      name: Scene ID
+      description: Scene ID from the NeoSmartBlinds app.
+      required: true
+      example: "0001"
+      selector:
+        text:
+
+send_command:
+  name: Send Raw Command
+  description: >
+    Send a raw command to a blind (local mode only).
+    Common commands: up, dn (down), sp (stop), gp (Fav1), g2 (Fav2),
+    mu (micro-up/tilt), md (micro-down/tilt), pd050 (position 50%).
+  fields:
+    blind_code:
+      name: Blind Code
+      description: The blind code (e.g. 021.230-04).
+      required: true
+      example: "021.230-04"
+      selector:
+        text:
+    command:
+      name: Command
+      required: true
+      example: "gp"
+      selector:
+        text:

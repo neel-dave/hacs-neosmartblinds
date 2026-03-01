@@ -1,0 +1,73 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "NeoSmartBlinds — Choose Control Mode",
+        "data": { "control_mode": "Control mode" }
+      },
+      "local_hub": {
+        "title": "Local Hub Connection",
+        "data": {
+          "host": "Hub IP Address",
+          "hub_id": "Hub ID (24 characters, from app)",
+          "protocol": "Protocol (tcp recommended)",
+          "port": "Port (TCP=8839, HTTP=8838)",
+          "retries": "Command retries"
+        }
+      },
+      "blind": {
+        "title": "Add a Blind (added: {count})",
+        "data": {
+          "done": "Done adding blinds",
+          "name": "Blind name",
+          "blind_code": "Blind code (e.g. 021.230-04)",
+          "close_time": "Close time in seconds",
+          "motor_code": "Motor code (optional)",
+          "rail": "Rail (1=Top, 2=Bottom)",
+          "percent_support": "Position support (0=None, 1=Native, 2=Emulated)",
+          "start_position": "Starting position (0-100%)"
+        }
+      },
+      "scene": {
+        "title": "Add Scenes (optional)",
+        "data": {
+          "done": "Done adding scenes",
+          "scene_name": "Scene name",
+          "scene_id": "Scene ID (from app)"
+        }
+      },
+      "cloud_auth": {
+        "title": "NeoSmartBlinds Cloud — Sign In",
+        "description": "You will be redirected to NeoSmartBlinds to sign in and authorise Home Assistant."
+      },
+      "cloud_discover": {
+        "title": "Discovering your blinds…"
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to hub. Check IP/port and hub power.",
+      "invalid_hub_id": "Hub ID must be exactly 24 characters.",
+      "invalid_blind_code": "Invalid blind code. Expected: ID1.ID2-CH (e.g. 021.230-04).",
+      "oauth_error": "OAuth authorisation failed or was denied.",
+      "oauth_token_error": "Failed to exchange the authorisation code for a token.",
+      "cloud_discovery_failed": "Connected to cloud but failed to discover blinds."
+    },
+    "abort": {
+      "already_configured": "This hub/account is already configured.",
+      "oauth_error": "OAuth authorisation failed.",
+      "oauth_token_error": "Token exchange failed.",
+      "cloud_discovery_failed": "Cloud discovery failed."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "NeoSmartBlinds Options",
+        "data": {
+          "retries": "Command retries",
+          "protocol": "Protocol (local mode only)"
+        }
+      }
+    }
+  }
+}
