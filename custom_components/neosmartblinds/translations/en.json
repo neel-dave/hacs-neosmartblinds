@@ -46,7 +46,7 @@
     },
     "error": {
       "cannot_connect": "Cannot connect to hub. Check IP/port and hub power.",
-      "invalid_hub_id": "Hub ID must be exactly 24 characters.",
+      "invalid_hub_id": "Hub ID looks too short or too long, copy it exactly from the app.",
       "invalid_blind_code": "Invalid blind code. Expected: ID1.ID2-CH (e.g. 021.230-04).",
       "oauth_error": "OAuth authorisation failed or was denied.",
       "oauth_token_error": "Failed to exchange the authorisation code for a token.",
