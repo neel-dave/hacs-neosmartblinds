@@ -99,7 +99,7 @@ class NeoSmartBlindsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             hub_id = user_input[CONF_HUB_ID].strip()
-            if len(hub_id) != 24:
+            if len(hub_id) < 8 or len(hub_id) > 32:
                 errors[CONF_HUB_ID] = "invalid_hub_id"
             else:
                 protocol = user_input[CONF_PROTOCOL]
