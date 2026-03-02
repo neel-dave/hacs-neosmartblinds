@@ -161,9 +161,11 @@ class NeoSmartBlindsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     {
                         CONF_NAME: user_input[CONF_NAME].strip(),
                         CONF_BLIND_CODE: code,
-                        CONF_CLOSE_TIME: user_input.get(CONF_CLOSE_TIME, DEFAULT_CLOSE_TIME),
+                        # close_time=0 means unknown — calibration button will set it
+                        CONF_CLOSE_TIME: user_input.get(CONF_CLOSE_TIME, 0),
                         CONF_MOTOR_CODE: user_input.get(CONF_MOTOR_CODE, "").strip(),
                         CONF_RAIL: user_input.get(CONF_RAIL, DEFAULT_RAIL),
+                        # Default to 0 (no position tracking) — works without close_time
                         CONF_PERCENT_SUPPORT: user_input.get(
                             CONF_PERCENT_SUPPORT, DEFAULT_PERCENT_SUPPORT
                         ),
@@ -181,7 +183,8 @@ class NeoSmartBlindsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     vol.Optional("done", default=False): bool,
                     vol.Optional(CONF_NAME, default=""): str,
                     vol.Optional(CONF_BLIND_CODE, default=""): str,
-                    vol.Optional(CONF_CLOSE_TIME, default=DEFAULT_CLOSE_TIME): int,
+                    # close_time is optional — leave at 0 to use calibration button later
+                    vol.Optional(CONF_CLOSE_TIME, default=0): int,
                     vol.Optional(CONF_MOTOR_CODE, default=""): str,
                     vol.Optional(CONF_RAIL, default=DEFAULT_RAIL): vol.In([1, 2]),
                     vol.Optional(

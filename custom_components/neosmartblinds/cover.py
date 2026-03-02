@@ -198,6 +198,13 @@ class NeoLocalBlindCover(CoverEntity):
             return
 
         if self._percent_support == 2:
+            if not self._close_time:
+                _LOGGER.warning(
+                    "NeoSmartBlinds '%s': close_time not set — use the Calibrate button "
+                    "to measure it before using the position slider.",
+                    self._attr_name,
+                )
+                return
             await self._emulate_position(position)
 
     async def _emulate_position(self, target: int) -> None:
@@ -251,6 +258,13 @@ class NeoLocalBlindCover(CoverEntity):
     async def _send(self, command: str) -> bool:
         return await self._hub.async_send_command(
             self._blind_code, command, self._motor_code
+        )
+
+    def set_close_time(self, seconds: float) -> None:
+        """Called by calibration button to store the measured close time."""
+        self._close_time = seconds
+        _LOGGER.info(
+            "NeoSmartBlinds '%s': close_time calibrated to %.1fs", self._attr_name, seconds
         )
 
 

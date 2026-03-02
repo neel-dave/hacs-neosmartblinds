@@ -9,7 +9,7 @@
         "title": "Local Hub Connection",
         "data": {
           "host": "Hub IP Address",
-          "hub_id": "Hub ID (24 characters, from app)",
+          "hub_id": "Hub ID (from app, typically 21–24 characters)",
           "protocol": "Protocol (tcp recommended)",
           "port": "Port (TCP=8839, HTTP=8838)",
           "retries": "Command retries"
@@ -21,7 +21,7 @@
           "done": "Done adding blinds",
           "name": "Blind name",
           "blind_code": "Blind code (e.g. 021.230-04)",
-          "close_time": "Close time in seconds",
+          "close_time": "Close time in seconds (0 = unknown, use Calibration buttons)",
           "motor_code": "Motor code (optional)",
           "rail": "Rail (1=Top, 2=Bottom)",
           "percent_support": "Position support (0=None, 1=Native, 2=Emulated)",
@@ -46,7 +46,7 @@
     },
     "error": {
       "cannot_connect": "Cannot connect to hub. Check IP/port and hub power.",
-      "invalid_hub_id": "Hub ID looks too short or too long, copy it exactly from the app.",
+      "invalid_hub_id": "Hub ID looks too short or too long. Copy it exactly from the app (Settings → Controllers).",
       "invalid_blind_code": "Invalid blind code. Expected: ID1.ID2-CH (e.g. 021.230-04).",
       "oauth_error": "OAuth authorisation failed or was denied.",
       "oauth_token_error": "Failed to exchange the authorisation code for a token.",

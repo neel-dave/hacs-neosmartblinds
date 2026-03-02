@@ -1,7 +1,9 @@
-"""NeoSmartBlinds Buttons — scenes, favourites, schedules."""
+"""NeoSmartBlinds Buttons — scenes, favourites, and calibration."""
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.components.switch import SwitchEntity
@@ -14,6 +16,7 @@ from .cloud_api import NeoCloudAPI
 from .const import (
     CONF_BLIND_CODE,
     CONF_BLINDS,
+    CONF_CLOSE_TIME,
     CONF_CONTROL_MODE,
     CONF_HUB_ID,
     CONF_MOTOR_CODE,
@@ -24,7 +27,7 @@ from .const import (
     CONTROL_MODE_LOCAL,
     DOMAIN,
 )
-from .neo_hub import CMD_FAV1, CMD_FAV2, NeoHub
+from .neo_hub import CMD_FAV1, CMD_FAV2, CMD_UP, NeoHub
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,11 +58,14 @@ async def async_setup_entry(
                 )
             )
 
-        # Fav1 / Fav2 buttons per blind
+        # Fav1 / Fav2 buttons + calibration buttons per blind
         for blind_cfg in config_entry.data.get(CONF_BLINDS, []):
             blind_code = blind_cfg[CONF_BLIND_CODE]
             blind_name = blind_cfg.get("name", blind_code)
             motor_code = blind_cfg.get(CONF_MOTOR_CODE, "")
+            unique_base = f"{hub_id}_{blind_code}"
+
+            # Favourite position buttons
             for slot in (1, 2):
                 entities.append(
                     NeoLocalFavButton(
@@ -71,6 +77,37 @@ async def async_setup_entry(
                         slot=slot,
                     )
                 )
+
+            # Calibration button pair — shared mutable state between start & mark
+            cal_state: dict = {"started_at": None, "calibrating": False}
+            device_info = DeviceInfo(
+                identifiers={(DOMAIN, unique_base)},
+                name=blind_name,
+                manufacturer="NeoSmartBlinds",
+                model="Smart Blind (Local)",
+            )
+
+            entities.append(
+                NeoCalibrationStartButton(
+                    hub=hub,
+                    blind_code=blind_code,
+                    motor_code=motor_code,
+                    blind_name=blind_name,
+                    unique_base=unique_base,
+                    cal_state=cal_state,
+                    device_info=device_info,
+                )
+            )
+            entities.append(
+                NeoCalibrationMarkClosedButton(
+                    blind_code=blind_code,
+                    blind_name=blind_name,
+                    unique_base=unique_base,
+                    cal_state=cal_state,
+                    device_info=device_info,
+                    config_entry=config_entry,
+                )
+            )
 
     elif mode == CONTROL_MODE_CLOUD:
         cloud_api: NeoCloudAPI = entry_data["cloud_api"]
@@ -228,3 +265,147 @@ class NeoCloudFavButton(ButtonEntity):
             _LOGGER.error(
                 "NeoSmartBlinds cloud: failed to send fav to blind '%s'", self._blind_id
             )
+
+
+# ─── Calibration: Start ───────────────────────────────────────────────────────
+
+class NeoCalibrationStartButton(ButtonEntity):
+    """Opens the blind fully and starts the calibration timer.
+
+    How to calibrate:
+      1. Press this button — the blind opens fully
+      2. Close the blind using the cover entity's Close button
+      3. The moment the blind stops moving, press 'Mark as Closed'
+      4. close_time is saved and the position slider will work immediately
+    """
+
+    _attr_icon = "mdi:timer-play-outline"
+
+    def __init__(
+        self,
+        hub: NeoHub,
+        blind_code: str,
+        motor_code: str,
+        blind_name: str,
+        unique_base: str,
+        cal_state: dict,
+        device_info: DeviceInfo,
+    ) -> None:
+        self._hub = hub
+        self._blind_code = blind_code
+        self._motor_code = motor_code
+        self._cal_state = cal_state
+        self._attr_name = f"{blind_name} Start Calibration"
+        self._attr_unique_id = f"{unique_base}_cal_start"
+        self._attr_device_info = device_info
+
+    async def async_press(self) -> None:
+        """Open the blind and start timing."""
+        _LOGGER.info(
+            "NeoSmartBlinds calibration: opening '%s' — close it and press "
+            "'Mark as Closed' when the blind stops.",
+            self._blind_code,
+        )
+        ok = await self._hub.async_send_command(self._blind_code, CMD_UP, self._motor_code)
+        if not ok:
+            _LOGGER.error(
+                "NeoSmartBlinds calibration: failed to open '%s'", self._blind_code
+            )
+            return
+
+        # Brief pause so the open command finishes before we start timing
+        await asyncio.sleep(0.3)
+        self._cal_state["started_at"] = time.monotonic()
+        self._cal_state["calibrating"] = True
+        _LOGGER.info("NeoSmartBlinds calibration: timer started for '%s'.", self._blind_code)
+
+
+# ─── Calibration: Mark Closed ─────────────────────────────────────────────────
+
+class NeoCalibrationMarkClosedButton(ButtonEntity):
+    """Press the moment the blind finishes closing — saves the measured close_time.
+
+    After pressing, close_time is:
+      • Saved to the config entry (persists across restarts)
+      • Applied immediately to the live cover entity (no restart needed)
+      • Fired as a 'neosmartblinds_calibration_complete' HA event
+    """
+
+    _attr_icon = "mdi:timer-check-outline"
+
+    def __init__(
+        self,
+        blind_code: str,
+        blind_name: str,
+        unique_base: str,
+        cal_state: dict,
+        device_info: DeviceInfo,
+        config_entry,
+    ) -> None:
+        self._blind_code = blind_code
+        self._cal_state = cal_state
+        self._config_entry = config_entry
+        self._unique_base = unique_base
+        self._attr_name = f"{blind_name} Mark as Closed"
+        self._attr_unique_id = f"{unique_base}_cal_mark"
+        self._attr_device_info = device_info
+
+    async def async_press(self) -> None:
+        """Record elapsed time as close_time and persist it."""
+        if not self._cal_state.get("calibrating") or self._cal_state.get("started_at") is None:
+            _LOGGER.warning(
+                "NeoSmartBlinds '%s': 'Mark as Closed' pressed without a running "
+                "calibration. Press 'Start Calibration' first.",
+                self._blind_code,
+            )
+            return
+
+        elapsed = time.monotonic() - self._cal_state["started_at"]
+        self._cal_state["calibrating"] = False
+        self._cal_state["started_at"] = None
+        close_time = round(elapsed, 1)
+
+        _LOGGER.info(
+            "NeoSmartBlinds calibration: '%s' close_time = %.1fs",
+            self._blind_code, close_time,
+        )
+
+        # ── Persist to config entry (survives HA restart) ─────────────────────
+        blinds = list(self._config_entry.data.get(CONF_BLINDS, []))
+        for i, cfg in enumerate(blinds):
+            if cfg.get(CONF_BLIND_CODE) == self._blind_code:
+                blinds[i] = {**cfg, CONF_CLOSE_TIME: close_time}
+                break
+
+        self.hass.config_entries.async_update_entry(
+            self._config_entry,
+            data={**self._config_entry.data, CONF_BLINDS: blinds},
+        )
+
+        # ── Update live cover entity immediately (no restart needed) ──────────
+        component = self.hass.data.get("entity_components", {}).get("cover")
+        if component:
+            for entity in component.entities:
+                if (
+                    hasattr(entity, "set_close_time")
+                    and hasattr(entity, "_blind_code")
+                    and entity._blind_code == self._blind_code
+                ):
+                    entity.set_close_time(close_time)
+                    _LOGGER.info(
+                        "NeoSmartBlinds calibration: live cover entity updated "
+                        "for '%s'.", self._blind_code
+                    )
+                    break
+
+        # ── Fire event for automations ────────────────────────────────────────
+        self.hass.bus.async_fire(
+            f"{DOMAIN}_calibration_complete",
+            {"blind_code": self._blind_code, "close_time": close_time},
+        )
+
+        _LOGGER.info(
+            "NeoSmartBlinds calibration complete for '%s': close_time=%.1fs saved. "
+            "Position slider is now active (set percent_support=2 in options if needed).",
+            self._blind_code, close_time,
+        )
